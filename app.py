@@ -3,6 +3,7 @@
 Install:  python -m pip install streamlit
 Run:      streamlit run app.py
 """
+from pathlib import Path
 import streamlit as st
 from sentence_transformers import SentenceTransformer
 
@@ -26,6 +27,10 @@ def index_pdf(file):
 
 
 st.title("Chat with Your Notes")
+agent_dir = Path(__file__).parent / "agents"
+agents = {p.stem: p for p in agent_dir.glob("*.md")}
+choice = st.sidebar.selectbox("Choose an agent", ["default", *sorted(agents)])
+style = "" if choice == "default" else agents[choice].read_text(encoding="utf-8")
 file = st.file_uploader("Upload a PDF", type="pdf")
 
 if file is None:
@@ -54,7 +59,7 @@ if question:
     with st.chat_message("assistant"):
         with st.spinner("Thinking..."):
             found = search(question, load_model(), chunks, embeddings)
-            reply = answer(question, found)
+            reply = answer(question, found, style)
         st.markdown(reply)
         with st.expander("Sources"):
             for c in found:
