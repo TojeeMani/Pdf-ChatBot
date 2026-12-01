@@ -42,13 +42,20 @@ def answer(question, found):
     messages = [
         {
             "role": "system",
-            "content": "Answer using only the given notes. "
-                       "If the answer is not in them, say: I don't know.",
+                        "content": "You answer questions using the notes provided. "
+                       "Combine information from several passages if needed. "
+                       "If the notes only partly answer, share what they say "
+                       "and mention what is missing. Say I don't know only "
+                       "if the notes contain nothing relevant.",
         },
         {"role": "user", "content": f"Notes:\n{context}\n\nQuestion: {question}"},
     ]
-    return chat(model=LLM_MODEL, messages=messages)["message"]["content"]
-
+    return chat(
+        model=LLM_MODEL,
+        messages=messages,
+        options={"temperature": 0},
+    )["message"]["content"]
+   
 
 def main():
     if len(sys.argv) != 2:
@@ -59,7 +66,7 @@ def main():
         sys.exit("No text found. A scanned PDF needs OCR first.")
 
     # Step 3: turn every chunk into an embedding.
-    model = SentenceTransformer("all-MiniLM-L6-v2")
+    model = SentenceTransformer("multi-qa-MiniLM-L6-cos-v1")
     embeddings = model.encode([c["text"] for c in chunks], convert_to_tensor=True)
     print(f"Indexed {len(chunks)} chunks.")
 

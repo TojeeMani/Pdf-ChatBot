@@ -12,7 +12,7 @@ from main import answer, load_chunks, search
 @st.cache_resource
 def load_model():
     """Load the embedding model once, not on every click."""
-    return SentenceTransformer("all-MiniLM-L6-v2")
+    return SentenceTransformer("multi-qa-MiniLM-L6-cos-v1")
 
 
 @st.cache_data(show_spinner="Reading your PDF...")
