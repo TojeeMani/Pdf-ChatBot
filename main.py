@@ -1,0 +1,78 @@
+"""Chat with a PDF.
+
+Install:  python -m pip install pypdf sentence-transformers ollama
+Model:    ollama pull llama3.2
+Run:      python main.py notes.pdf
+"""
+import sys
+
+from ollama import chat
+from pypdf import PdfReader
+from sentence_transformers import SentenceTransformer, util
+
+CHUNK_SIZE = 180  # words; this model ignores text beyond its input limit
+OVERLAP = 30      # words shared by neighbouring chunks
+TOP_K = 3         # number of chunks sent to the AI
+LLM_MODEL = "llama3.2"
+
+
+def load_chunks(path):
+    """Step 1 and 2: read each page and split it into overlapping chunks."""
+    chunks = []
+    for page_number, page in enumerate(PdfReader(path).pages, start=1):
+        words = (page.extract_text() or "").split()
+        for start in range(0, len(words), CHUNK_SIZE - OVERLAP):
+            text = " ".join(words[start:start + CHUNK_SIZE])
+            chunks.append({"page": page_number, "text": text})
+            if start + CHUNK_SIZE >= len(words):
+                break
+    return chunks
+
+
+def search(question, model, chunks, embeddings):
+    """Step 4: find the chunks closest in meaning to the question."""
+    query = model.encode(question, convert_to_tensor=True)
+    hits = util.semantic_search(query, embeddings, top_k=TOP_K)[0]
+    return [chunks[hit["corpus_id"]] for hit in hits]
+
+
+def answer(question, found):
+    """Step 5: ask the AI to answer using only the retrieved chunks."""
+    context = "\n\n".join(f"[page {c['page']}] {c['text']}" for c in found)
+    messages = [
+        {
+            "role": "system",
+            "content": "Answer using only the given notes. "
+                       "If the answer is not in them, say: I don't know.",
+        },
+        {"role": "user", "content": f"Notes:\n{context}\n\nQuestion: {question}"},
+    ]
+    return chat(model=LLM_MODEL, messages=messages)["message"]["content"]
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("Usage: python main.py <file.pdf>")
+
+    chunks = load_chunks(sys.argv[1])
+    if not chunks:
+        sys.exit("No text found. A scanned PDF needs OCR first.")
+
+    # Step 3: turn every chunk into an embedding.
+    model = SentenceTransformer("all-MiniLM-L6-v2")
+    embeddings = model.encode([c["text"] for c in chunks], convert_to_tensor=True)
+    print(f"Indexed {len(chunks)} chunks.")
+
+    while True:
+        question = input("\nQuestion (press Enter to quit): ").strip()
+        if not question:
+            break
+        found = search(question, model, chunks, embeddings)
+        print("\nThinking...")
+        print("\n" + answer(question, found))
+        pages = sorted({c["page"] for c in found})
+        print("\nPages searched:", ", ".join(map(str, pages)))
+
+
+if __name__ == "__main__":
+    main()
