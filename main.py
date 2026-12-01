@@ -4,6 +4,8 @@ Install:  python -m pip install pypdf sentence-transformers ollama
 Model:    ollama pull llama3.2
 Run:      python main.py notes.pdf
 """
+from functools import lru_cache
+from sentence_transformers import CrossEncoder, SentenceTransformer, util
 import sys
 
 from groq import Groq
@@ -12,8 +14,14 @@ from sentence_transformers import SentenceTransformer, util
 
 CHUNK_SIZE = 180  # words; this model ignores text beyond its input limit
 OVERLAP = 30      # words shared by neighbouring chunks
-TOP_K = 3         # number of chunks sent to the AI
+TOP_K = 4         # passages sent to the AI
+CANDIDATES = 20   # passages checked by the reranker
 LLM_MODEL = "openai/gpt-oss-20b"
+
+@lru_cache(maxsize=1)
+def load_reranker():
+    """Load the reranking model only once."""
+    return CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
 
 
 def load_chunks(path):
@@ -30,10 +38,15 @@ def load_chunks(path):
 
 
 def search(question, model, chunks, embeddings):
-    """Step 4: find the chunks closest in meaning to the question."""
+    """Find likely passages, then rerank them."""
     query = model.encode(question, convert_to_tensor=True)
-    hits = util.semantic_search(query, embeddings, top_k=TOP_K)[0]
-    return [chunks[hit["corpus_id"]] for hit in hits]
+    hits = util.semantic_search(query, embeddings, top_k=CANDIDATES)[0]
+    candidates = [chunks[hit["corpus_id"]] for hit in hits]
+
+    pairs = [(question, c["text"]) for c in candidates]
+    scores = load_reranker().predict(pairs)
+    ranked = sorted(zip(scores, candidates), key=lambda x: x[0], reverse=True)
+    return [chunk for _, chunk in ranked[:TOP_K]]
 
 
 def answer(question, found):
