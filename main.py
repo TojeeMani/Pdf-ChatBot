@@ -6,14 +6,14 @@ Run:      python main.py notes.pdf
 """
 import sys
 
-from ollama import chat
+from groq import Groq
 from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer, util
 
 CHUNK_SIZE = 180  # words; this model ignores text beyond its input limit
 OVERLAP = 30      # words shared by neighbouring chunks
 TOP_K = 3         # number of chunks sent to the AI
-LLM_MODEL = "llama3.2"
+LLM_MODEL = "openai/gpt-oss-20b"
 
 
 def load_chunks(path):
@@ -50,11 +50,10 @@ def answer(question, found):
         },
         {"role": "user", "content": f"Notes:\n{context}\n\nQuestion: {question}"},
     ]
-    return chat(
-        model=LLM_MODEL,
-        messages=messages,
-        options={"temperature": 0},
-    )["message"]["content"]
+    response = Groq().chat.completions.create(
+        model=LLM_MODEL, messages=messages, temperature=0
+    )
+    return response.choices[0].message.content
    
 
 def main():
