@@ -1,9 +1,3 @@
-"""Chat with a PDF.
-
-Install:  python -m pip install pypdf sentence-transformers ollama
-Model:    ollama pull llama3.2
-Run:      python main.py notes.pdf
-"""
 from functools import lru_cache
 from sentence_transformers import CrossEncoder, SentenceTransformer, util
 import sys
@@ -49,7 +43,7 @@ def search(question, model, chunks, embeddings):
     return [chunk for _, chunk in ranked[:TOP_K]]
 
 
-def answer(question, found):
+def answer(question, found, style=""):
     """Step 5: ask the AI to answer using only the retrieved chunks."""
     context = "\n\n".join(f"[page {c['page']}] {c['text']}" for c in found)
     messages = [
@@ -63,6 +57,8 @@ def answer(question, found):
         },
         {"role": "user", "content": f"Notes:\n{context}\n\nQuestion: {question}"},
     ]
+    if style:
+        messages[0]["content"] += "\n\nYour role:\n" + style
     response = Groq().chat.completions.create(
         model=LLM_MODEL, messages=messages, temperature=0
     )
