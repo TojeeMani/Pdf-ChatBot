@@ -6,7 +6,7 @@
 | **Repository** | https://github.com/TojeeMani/Pdf-ChatBot |
 | **Live app** | https://pdf-chatbot-ju5kyjrasnrx5hmdvjfmge.streamlit.app/ |
 | **Last updated** | 1 December 2026 |
-| **Code reviewed at commit** | `ae97c9c` |
+| **Code reviewed at commit** | `62b5616` |
 
 ## 1. What the project does
 
@@ -15,7 +15,9 @@ You upload a PDF and ask a question. The app finds the most relevant passages, s
 ```text
 PDF -> extract text -> split into chunks -> create embeddings
                                                   |
-Question -> create embedding -> find the 3 closest chunks
+Question -> create embedding -> find the 20 closest chunks
+                                                  |
+                                 rerank and keep the best 4
                                                   |
                           chunks + question -> LLM -> answer + sources
 ```
@@ -27,6 +29,7 @@ Question -> create embedding -> find the 3 closest chunks
 | Language | Python |
 | PDF text extraction | `pypdf` |
 | Embeddings and search | `sentence-transformers` (`multi-qa-MiniLM-L6-cos-v1`) |
+| Reranking | `cross-encoder/ms-marco-MiniLM-L-6-v2` |
 | Language model | `openai/gpt-oss-20b` through the Groq API |
 | Web page | Streamlit |
 | Hosting | Streamlit Community Cloud |
@@ -40,6 +43,8 @@ Question -> create embedding -> find the 3 closest chunks
 | `app.py` | Web page: upload, chat history, expandable sources |
 | `requirements.txt` | Libraries needed for hosting (CPU version of PyTorch requested) |
 | `.devcontainer/devcontainer.json` | Dev container setup |
+| `.gitignore` | Keeps `.venv`, cache files and PDFs out of new commits |
+| `details.md` | This progress record |
 
 ## 4. Current settings
 
@@ -47,7 +52,8 @@ Question -> create embedding -> find the 3 closest chunks
 |---|---|---|
 | `CHUNK_SIZE` | 180 | Words per chunk |
 | `OVERLAP` | 30 | Words shared by neighbouring chunks |
-| `TOP_K` | 3 | Chunks sent to the model |
+| `CANDIDATES` | 20 | Chunks checked by the reranker |
+| `TOP_K` | 4 | Chunks sent to the model |
 | `temperature` | 0 | Reduces random variation in answers |
 
 ## 5. What I have done
@@ -84,6 +90,18 @@ The effect of these changes has not been measured yet.
 - [x] Deployed to Streamlit Community Cloud
 - [x] Tested the live app and confirmed it works
 
+### Step 6: Add reranking
+- [x] Retrieve 20 candidate chunks by embedding similarity
+- [x] Rerank them with a cross-encoder and keep the best 4
+- [x] Loaded the reranker only once with `lru_cache`
+- [x] Confirmed it works and pushed it to GitHub
+
+The change in accuracy has not been measured yet.
+
+### Repository cleanup
+- [x] Added `.gitignore`
+- [x] Removed `__pycache__` and `notes.pdf` from the latest version of the repository
+
 ## 6. Problems I solved
 
 | Problem | Cause | Fix |
@@ -118,7 +136,7 @@ On Streamlit Cloud, the key goes in **Settings > Secrets**.
 - Deploying a Python app and keeping API keys out of code
 
 ## 9. Known limitations
-- Cannot summarize a whole PDF, because only 3 chunks reach the model
+- Cannot summarize a whole PDF, because only 4 chunks reach the model
 - Does not use earlier questions when answering a follow-up
 - Cannot read scanned pages or text inside images
 - Retrieved PDF text is sent to Groq
@@ -128,16 +146,18 @@ On Streamlit Cloud, the key goes in **Settings > Secrets**.
 
 ### Fix soon
 - [ ] Revoke the Groq key that was shared in a chat, and use a new one (confirm)
-- [ ] Check whether `notes.pdf` should be public. It is in the GitHub repository and its history
-- [ ] Remove `__pycache__` from the repository and add a `.gitignore`
+- [ ] Check whether `notes.pdf` should be public. It is still in the GitHub history
+- [x] Remove `__pycache__` from the repository and add a `.gitignore`
 - [ ] In `devcontainer.json`, change `streamlit run main.py` to `streamlit run app.py`
 - [ ] Update the text at the top of `main.py`, which still mentions Ollama
+- [ ] Remove the duplicate `sentence_transformers` import in `main.py`
 
 ### Improve
 - [ ] Confirm the live app says it doesn't know for a question outside the PDF
 - [ ] Add a `README.md`
 - [ ] Write 20 test questions and record the accuracy
-- [ ] Compare `CHUNK_SIZE` and `TOP_K` values
+- [ ] Compare `CHUNK_SIZE`, `CANDIDATES` and `TOP_K` values
+- [ ] Try hybrid search
 - [ ] Record a short demo video
 
 ## 11. Update log
@@ -148,3 +168,5 @@ Add an entry only after a change has been tested and works.
 |---|---|---|
 | 1 Dec 2026 | Initial project built, pushed and deployed | Terminal output during development; repository code reviewed. Live app not independently tested |
 | 1 Dec 2026 | Live app confirmed working | My own test of the deployed app |
+| 1 Dec 2026 | Repository cleanup | Latest repository files checked |
+| 1 Dec 2026 | Added reranking (20 candidates, best 4) | My own test; code checked at commit `62b5616`. Accuracy not measured |
